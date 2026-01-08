@@ -14,6 +14,7 @@ class RetailerFactory extends Factory
     {
         return [
             'name' => $this->faker->company(),
+            'document_type' => 'cnpj',
             'document_number' => $this->faker->unique()->numerify('##############'), // 14
             'email' => $this->faker->unique()->companyEmail(),
         ];

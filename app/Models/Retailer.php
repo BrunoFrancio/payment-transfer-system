@@ -12,6 +12,7 @@ class Retailer extends Model
 
     protected $fillable = [
         'name',
+        'document_type',
         'document_number',
         'email'
     ];
