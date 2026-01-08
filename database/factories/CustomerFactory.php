@@ -1,0 +1,37 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Customer;
+use App\Models\Wallet;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+class CustomerFactory extends Factory
+{
+    protected $model = Customer::class;
+
+    public function definition(): array
+    {
+        $type = $this->faker->randomElement(['cpf', 'cnpj']);
+
+        $doc = $type === 'cpf'
+            ? $this->faker->unique()->numerify('###########')
+            : $this->faker->unique()->numerify('##############');
+
+        return [
+            'name' => $this->faker->name(),
+            'document_type' => $type,
+            'document_number' => $doc,
+            'email' => $this->faker->unique()->safeEmail(),
+        ];
+    }
+
+    public function withWallet(int $balanceCents = 0): static
+    {
+        return $this->afterCreating(function (Customer $customer) use ($balanceCents) {
+            Wallet::factory()
+                ->forWalletable($customer)
+                ->create(['balance_cents' => $balanceCents]);
+        });
+    }
+}
