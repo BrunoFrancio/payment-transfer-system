@@ -20,7 +20,8 @@ class TransferMoneyUseCaseTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private AuthorizationService $authorizationService;
+    /** @var \Mockery\MockInterface&AuthorizationService */
+    private $authorizationService;
     private TransferMoneyUseCase $useCase;
 
     protected function setUp(): void
