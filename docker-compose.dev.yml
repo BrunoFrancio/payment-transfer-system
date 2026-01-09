@@ -1,0 +1,18 @@
+version: '3.8'
+
+# Override para desenvolvimento
+# Uso: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  app:
+    volumes:
+      - ./vendor:/var/www/html/vendor
+    environment:
+      - APP_DEBUG=true
+    command: php artisan serve --host=0.0.0.0 --port=9000
+
+  queue:
+    volumes:
+      - ./vendor:/var/www/html/vendor
+    environment:
+      - APP_DEBUG=true
