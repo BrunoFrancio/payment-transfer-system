@@ -2,12 +2,20 @@
 
 namespace App\UseCases\Transfers;
 
+use App\Exceptions\InsufficientBalanceException;
+use App\Exceptions\PayeeNotFoundException;
+use App\Exceptions\RetailerCannotSendException;
+use App\Exceptions\UnauthorizedTransferException;
 use App\Jobs\Transfers\SendTransferNotificationJob;
 use App\Models\Customer;
 use App\Models\Retailer;
 use App\Models\Transaction;
-use App\Models\Wallet;
+use App\Repositories\Contracts\CustomerRepositoryInterface;
+use App\Repositories\Contracts\RetailerRepositoryInterface;
+use App\Repositories\Contracts\TransactionRepositoryInterface;
+use App\Repositories\Contracts\WalletRepositoryInterface;
 use App\Services\AuthorizationService;
+use App\Services\LoggingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +23,11 @@ class TransferMoneyUseCase
 {
     public function __construct(
         private AuthorizationService $authorizationService,
+        private CustomerRepositoryInterface $customerRepository,
+        private RetailerRepositoryInterface $retailerRepository,
+        private WalletRepositoryInterface $walletRepository,
+        private TransactionRepositoryInterface $transactionRepository,
+        private LoggingService $loggingService,
     ) {}
 
     /**
@@ -30,11 +43,11 @@ class TransferMoneyUseCase
         
         $payer = $this->ensurePayerIsCustomer($payerId);
 
-        $payeeCustomer = Customer::query()->find($payeeId);
-        $payeeRetailer = $payeeCustomer ? null : Retailer::query()->find($payeeId);
+        $payeeCustomer = $this->customerRepository->find($payeeId);
+        $payeeRetailer = $payeeCustomer ? null : $this->retailerRepository->find($payeeId);
 
         if (!$payeeCustomer && !$payeeRetailer) {
-            throw ValidationException::withMessages(['payee' => 'Recebedor não encontrado.']);
+            throw new PayeeNotFoundException($payeeId);
         }
 
         if ($payer->id === ($payeeCustomer?->id ?? $payeeRetailer->id)) {
@@ -42,33 +55,35 @@ class TransferMoneyUseCase
         }
 
         if (!$this->authorizationService->authorize()) {
-            throw ValidationException::withMessages(['authorization' => 'Transferência não autorizada.']);
+            $this->loggingService->logAuthorizationFailed($payerId, $payeeId, $amountCents);
+            throw new UnauthorizedTransferException();
         }
 
-        return DB::transaction(function () use ($payer, $payeeCustomer, $payeeRetailer, $amountCents) {
-            $payerWallet = Wallet::query()
-                ->where('walletable_type', Customer::class)
-                ->where('walletable_id', $payer->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        return DB::transaction(function () use ($payer, $payeeCustomer, $payeeRetailer, $amountCents, $payerId, $payeeId) {
+            // Lock já é aplicado dentro dos métodos findForPayerOrFail e findForPayeeOrFail
+            $payerWallet = $this->walletRepository->findForPayerOrFail($payer->id);
 
             $payeeType = $payeeCustomer ? Customer::class : Retailer::class;
-            $payeeId = $payeeCustomer?->id ?? $payeeRetailer->id;
+            $payeeIdValue = $payeeCustomer?->id ?? $payeeRetailer->id;
 
-            $payeeWallet = Wallet::query()
-                ->where('walletable_type', $payeeType)
-                ->where('walletable_id', $payeeId)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $payeeWallet = $this->walletRepository->findForPayeeOrFail($payeeIdValue, $payeeType);
 
             if ($payerWallet->balance_cents < $amountCents) {
-                throw ValidationException::withMessages(['value' => 'Saldo insuficiente.']);
+                $this->loggingService->logInsufficientBalance(
+                    $payerId,
+                    $payerWallet->balance_cents,
+                    $amountCents
+                );
+                throw new InsufficientBalanceException($payerWallet->balance_cents, $amountCents);
             }
 
-            $payerWallet->update(['balance_cents' => $payerWallet->balance_cents - $amountCents]);
-            $payeeWallet->update(['balance_cents' => $payeeWallet->balance_cents + $amountCents]);
+            $newPayerBalance = $payerWallet->balance_cents - $amountCents;
+            $newPayeeBalance = $payeeWallet->balance_cents + $amountCents;
 
-            $tx = Transaction::query()->create([
+            $this->walletRepository->updateBalance($payerWallet, $newPayerBalance);
+            $this->walletRepository->updateBalance($payeeWallet, $newPayeeBalance);
+
+            $tx = $this->transactionRepository->create([
                 'payer_wallet_id' => $payerWallet->id,
                 'payee_wallet_id' => $payeeWallet->id,
                 'amount_cents' => $amountCents,
@@ -76,6 +91,8 @@ class TransferMoneyUseCase
                 'authorized' => true,
                 'notification_status' => 'pending',
             ]);
+
+            $this->loggingService->logTransactionCreated($tx->id, $amountCents, $payerId, $payeeId);
 
             SendTransferNotificationJob::dispatch($tx->id)->afterCommit();
 
@@ -88,17 +105,16 @@ class TransferMoneyUseCase
      * 
      * @param string $payerId UUID do payer
      * @return Customer
-     * @throws ValidationException Se o payer for um Retailer
+     * @throws RetailerCannotSendException Se o payer for um Retailer
      */
     private function ensurePayerIsCustomer(string $payerId): Customer
     {
-        $payerRetailer = Retailer::query()->find($payerId);
+        $payerRetailer = $this->retailerRepository->find($payerId);
         if ($payerRetailer) {
-            throw ValidationException::withMessages([
-                'payer' => 'Lojistas não podem enviar dinheiro. Apenas usuários comuns podem realizar transferências.'
-            ]);
+            $this->loggingService->logRetailerTransferAttempt($payerId);
+            throw new RetailerCannotSendException();
         }
 
-        return Customer::query()->findOrFail($payerId);
+        return $this->customerRepository->findOrFail($payerId);
     }
 }
