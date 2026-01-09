@@ -2,15 +2,22 @@
 
 namespace Tests\Unit;
 
+use App\Exceptions\InsufficientBalanceException;
+use App\Exceptions\PayeeNotFoundException;
+use App\Exceptions\RetailerCannotSendException;
+use App\Exceptions\UnauthorizedTransferException;
 use App\Jobs\Transfers\SendTransferNotificationJob;
 use App\Models\Customer;
 use App\Models\Retailer;
 use App\Models\Transaction;
-use App\Models\Wallet;
+use App\Repositories\Contracts\CustomerRepositoryInterface;
+use App\Repositories\Contracts\RetailerRepositoryInterface;
+use App\Repositories\Contracts\TransactionRepositoryInterface;
+use App\Repositories\Contracts\WalletRepositoryInterface;
 use App\Services\AuthorizationService;
+use App\Services\LoggingService;
 use App\UseCases\Transfers\TransferMoneyUseCase;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Mockery;
@@ -29,7 +36,14 @@ class TransferMoneyUseCaseTest extends TestCase
         parent::setUp();
 
         $this->authorizationService = Mockery::mock(AuthorizationService::class);
-        $this->useCase = new TransferMoneyUseCase($this->authorizationService);
+        $this->useCase = new TransferMoneyUseCase(
+            $this->authorizationService,
+            app(CustomerRepositoryInterface::class),
+            app(RetailerRepositoryInterface::class),
+            app(WalletRepositoryInterface::class),
+            app(TransactionRepositoryInterface::class),
+            app(LoggingService::class)
+        );
     }
 
     protected function tearDown(): void
@@ -109,8 +123,8 @@ class TransferMoneyUseCaseTest extends TestCase
             ->once()
             ->andReturn(true);
 
-        $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('Saldo insuficiente.');
+        $this->expectException(InsufficientBalanceException::class);
+        $this->expectExceptionMessage('Saldo insuficiente');
 
         $this->useCase->execute(
             amountCents: 50_000,
@@ -118,7 +132,6 @@ class TransferMoneyUseCaseTest extends TestCase
             payeeId: $payee->id,
         );
 
-        // Verificar que os saldos não mudaram
         $payer->wallet->refresh();
         $this->assertEquals(10_000, $payer->wallet->balance_cents);
     }
@@ -128,7 +141,7 @@ class TransferMoneyUseCaseTest extends TestCase
         $retailer = Retailer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $this->expectException(ValidationException::class);
+        $this->expectException(RetailerCannotSendException::class);
         $this->expectExceptionMessage('Lojistas não podem enviar dinheiro');
 
         $this->useCase->execute(
@@ -148,7 +161,7 @@ class TransferMoneyUseCaseTest extends TestCase
             ->once()
             ->andReturn(false);
 
-        $this->expectException(ValidationException::class);
+        $this->expectException(UnauthorizedTransferException::class);
         $this->expectExceptionMessage('Transferência não autorizada');
 
         $this->useCase->execute(
@@ -157,7 +170,6 @@ class TransferMoneyUseCaseTest extends TestCase
             payeeId: $payee->id,
         );
 
-        // Verificar que nenhuma transação foi criada
         $this->assertDatabaseMissing('transactions', [
             'payer_wallet_id' => $payer->wallet->id,
         ]);
@@ -217,7 +229,7 @@ class TransferMoneyUseCaseTest extends TestCase
             ->once()
             ->andReturn(true);
 
-        $this->expectException(ValidationException::class);
+        $this->expectException(PayeeNotFoundException::class);
         $this->expectExceptionMessage('Recebedor não encontrado');
 
         $this->useCase->execute(
@@ -254,7 +266,6 @@ class TransferMoneyUseCaseTest extends TestCase
         $initialPayerBalance = $payer->wallet->balance_cents;
         $initialPayeeBalance = $payee->wallet->balance_cents;
 
-        // Autorização falha após buscar os usuários
         $this->authorizationService
             ->shouldReceive('authorize')
             ->once()
@@ -266,17 +277,15 @@ class TransferMoneyUseCaseTest extends TestCase
                 payerId: $payer->id,
                 payeeId: $payee->id,
             );
-        } catch (ValidationException $e) {
-            // Esperado
+        } catch (UnauthorizedTransferException $e) {
+            $this->assertStringContainsString('Transferência não autorizada', $e->getMessage());
         }
 
-        // Verificar que os saldos não mudaram
         $payer->wallet->refresh();
         $payee->wallet->refresh();
         $this->assertEquals($initialPayerBalance, $payer->wallet->balance_cents);
         $this->assertEquals($initialPayeeBalance, $payee->wallet->balance_cents);
 
-        // Verificar que nenhuma transação foi criada
         $this->assertDatabaseMissing('transactions', [
             'payer_wallet_id' => $payer->wallet->id,
         ]);

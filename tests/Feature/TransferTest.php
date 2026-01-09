@@ -111,7 +111,13 @@ class TransferTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['value']);
+            ->assertJson([
+                'error' => 'Saldo insuficiente',
+            ])
+            ->assertJsonStructure([
+                'error',
+                'message'
+            ]);
 
         // Verificar que os saldos não mudaram
         $payer->wallet->refresh();
@@ -130,13 +136,9 @@ class TransferTest extends TestCase
         ]);
 
         $response->assertStatus(422)
-            ->assertJsonValidationErrors(['payer'])
             ->assertJson([
-                'errors' => [
-                    'payer' => [
-                        'Lojistas não podem enviar dinheiro. Apenas usuários comuns podem realizar transferências.'
-                    ]
-                ]
+                'error' => 'Lojista não pode enviar dinheiro',
+                'message' => 'Lojistas não podem enviar dinheiro. Apenas usuários comuns podem realizar transferências.'
             ]);
     }
 
@@ -158,8 +160,11 @@ class TransferTest extends TestCase
             'payee' => $payee->id,
         ]);
 
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['authorization']);
+        $response->assertStatus(403)
+            ->assertJson([
+                'error' => 'Transferência não autorizada',
+                'message' => 'Transferência não autorizada pelo serviço externo.'
+            ]);
 
         // Verificar que os saldos não mudaram
         $payer->wallet->refresh();
@@ -251,8 +256,14 @@ class TransferTest extends TestCase
             'payee' => $nonExistentPayeeId,
         ]);
 
-        $response->assertStatus(422)
-            ->assertJsonValidationErrors(['payee']);
+        $response->assertStatus(404)
+            ->assertJson([
+                'error' => 'Recebedor não encontrado',
+            ])
+            ->assertJsonStructure([
+                'error',
+                'message'
+            ]);
     }
 
     public function test_transfer_is_atomic_when_authorization_fails(): void
@@ -276,7 +287,10 @@ class TransferTest extends TestCase
             'payee' => $payee->id,
         ]);
 
-        $response->assertStatus(422);
+        $response->assertStatus(403)
+            ->assertJson([
+                'error' => 'Transferência não autorizada',
+            ]);
 
         // Verificar que nenhuma transação foi criada
         $this->assertDatabaseMissing('transactions', [
