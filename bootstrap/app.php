@@ -23,60 +23,88 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Tratamento de exceptions customizadas para API
-        $exceptions->render(function (InsufficientBalanceException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Saldo insuficiente',
-                    'message' => $e->getMessage(),
-                ], $e->getCode() ?: 422);
+        $buildJsonResponse = function (string $error, string $message, int $status, array $extra = []): \Illuminate\Http\JsonResponse {
+            return response()->json(
+                array_merge([
+                    'error' => $error,
+                    'message' => $message,
+                ], $extra),
+                $status
+            );
+        };
+
+        $exceptionMap = [
+            InsufficientBalanceException::class => [
+                'error' => 'Saldo insuficiente',
+                'status' => 422,
+            ],
+            UnauthorizedTransferException::class => [
+                'error' => 'Transferência não autorizada',
+                'status' => 403,
+            ],
+            RetailerCannotSendException::class => [
+                'error' => 'Lojista não pode enviar dinheiro',
+                'status' => 422,
+            ],
+            PayeeNotFoundException::class => [
+                'error' => 'Recebedor não encontrado',
+                'status' => 404,
+            ],
+            NotificationFailedException::class => [
+                'error' => 'Falha na notificação',
+                'status' => 500,
+            ],
+        ];
+
+        $exceptions->render(function (InsufficientBalanceException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            $config = $exceptionMap[InsufficientBalanceException::class];
+            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
         });
 
-        $exceptions->render(function (UnauthorizedTransferException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Transferência não autorizada',
-                    'message' => $e->getMessage(),
-                ], $e->getCode() ?: 403);
+        $exceptions->render(function (UnauthorizedTransferException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            $config = $exceptionMap[UnauthorizedTransferException::class];
+            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
         });
 
-        $exceptions->render(function (RetailerCannotSendException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Lojista não pode enviar dinheiro',
-                    'message' => $e->getMessage(),
-                ], $e->getCode() ?: 422);
+        $exceptions->render(function (RetailerCannotSendException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            $config = $exceptionMap[RetailerCannotSendException::class];
+            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
         });
 
-        $exceptions->render(function (PayeeNotFoundException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Recebedor não encontrado',
-                    'message' => $e->getMessage(),
-                ], $e->getCode() ?: 404);
+        $exceptions->render(function (PayeeNotFoundException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            $config = $exceptionMap[PayeeNotFoundException::class];
+            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
         });
 
-        $exceptions->render(function (NotificationFailedException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Falha na notificação',
-                    'message' => $e->getMessage(),
-                ], $e->getCode() ?: 500);
+        $exceptions->render(function (NotificationFailedException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            $config = $exceptionMap[NotificationFailedException::class];
+            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
         });
 
-        // Tratamento de ValidationException para retornar formato consistente
-        $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->expectsJson() || $request->is('transfer')) {
-                return response()->json([
-                    'error' => 'Erro de validação',
-                    'message' => 'Os dados fornecidos são inválidos.',
-                    'errors' => $e->errors(),
-                ], 422);
+        $exceptions->render(function (ValidationException $e, Request $request) use ($buildJsonResponse) {
+            if (!$request->expectsJson()) {
+                return null;
             }
+            return $buildJsonResponse(
+                'Erro de validação',
+                'Os dados fornecidos são inválidos.',
+                422,
+                ['errors' => $e->errors()]
+            );
         });
     })->create();
