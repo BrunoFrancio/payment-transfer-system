@@ -5,7 +5,6 @@ namespace App\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class AuthorizationService
 {
@@ -21,62 +20,67 @@ class AuthorizationService
     public function authorize(): bool
     {
         $url = 'https://util.devi.tools/api/v2/authorize';
-        
-        $attempts = 0;
-        $lastException = null;
 
-        while ($attempts <= self::MAX_RETRIES) {
+        for ($attempt = 0; $attempt <= self::MAX_RETRIES; $attempt++) {
             try {
                 /** @var Response $response */
                 $response = Http::timeout(self::TIMEOUT_SECONDS)->get($url);
 
                 if ($response->successful()) {
-                    $json = $response->json();
-                    $authorized = (bool) data_get($json, 'data.authorization', false);
-                    
-                    if (!$authorized) {
-                        $this->loggingService->logExternalServiceFailure(
-                            'authorization',
-                            $url,
-                            $response->status(),
-                            'Authorization denied by service'
-                        );
-                    }
-                    
-                    return $authorized;
+                    return $this->parseAuthorized($response, $url);
                 }
 
-                // Se não foi sucesso mas também não foi timeout, loga e retorna false
-                $this->loggingService->logExternalServiceFailure(
-                    'authorization',
-                    $url,
-                    $response->status(),
-                    $response->body()
-                );
-                
+                $this->logFailure($url, $response->status(), $response->body());
                 return false;
             } catch (ConnectionException $e) {
-                $attempts++;
-                $lastException = $e;
-                
                 $this->loggingService->logExternalServiceTimeout('authorization', $url);
                 
-                if ($attempts > self::MAX_RETRIES) {
-                    // Após esgotar tentativas, considera como não autorizado
-                    $this->loggingService->logExternalServiceFailure(
-                        'authorization',
-                        $url,
-                        0,
-                        'Max retries exceeded: ' . $e->getMessage()
-                    );
+                if ($attempt >= self::MAX_RETRIES) {
+                    $this->logFailure($url, 0, 'Max retries exceeded: ' . $e->getMessage());
                     return false;
                 }
                 
-                // Aguarda um pouco antes de tentar novamente (exponential backoff)
-                usleep(100000 * $attempts); // 100ms, 200ms
+                $this->backoff($attempt);
             }
         }
 
         return false;
+    }
+
+    /**
+     * Extrai e valida o status de autorização da resposta.
+     */
+    private function parseAuthorized(Response $response, string $url): bool
+    {
+        $json = $response->json();
+        $authorized = (bool) data_get($json, 'data.authorization', false);
+        
+        if (!$authorized) {
+            $this->logFailure($url, $response->status(), 'Authorization denied by service');
+        }
+        
+        return $authorized;
+    }
+
+    /**
+     * Registra falha no serviço de autorização.
+     */
+    private function logFailure(string $url, int $statusCode, string $error): void
+    {
+        $this->loggingService->logExternalServiceFailure(
+            'authorization',
+            $url,
+            $statusCode,
+            $error
+        );
+    }
+
+    /**
+     * Aplica backoff exponencial antes da próxima tentativa.
+     */
+    private function backoff(int $attempt): void
+    {
+        // Exponential backoff: 100ms, 200ms
+        usleep(100000 * ($attempt + 1));
     }
 }
