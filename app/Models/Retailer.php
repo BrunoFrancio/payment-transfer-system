@@ -2,20 +2,21 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Retailer extends Model
 {
-    use HasUuids, HasFactory;
+    use HasFactory;
+    use HasUuids;
 
     protected $fillable = [
         'name',
         'document_type',
         'document_number',
         'email',
-        'password'
+        'password',
     ];
 
     protected $hidden = [
