@@ -61,7 +61,7 @@ MAIL_FROM_NAME=\"\${APP_NAME}\"" > .env
           fi
 
       - name: Cache Composer dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: vendor
           key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
@@ -73,6 +73,8 @@ MAIL_FROM_NAME=\"\${APP_NAME}\"" > .env
 
       - name: Generate Application Key
         run: php artisan key:generate
+        env:
+          APP_ENV: testing
 
       - name: Run Migrations
         run: php artisan migrate --force
@@ -89,5 +91,6 @@ MAIL_FROM_NAME=\"\${APP_NAME}\"" > .env
           APP_ENV: testing
 
       - name: Run Pint (Code Style Check)
-        run: vendor/bin/pint --test
-        continue-on-error: true
+        run: php artisan pint --test
+        env:
+          APP_ENV: testing
