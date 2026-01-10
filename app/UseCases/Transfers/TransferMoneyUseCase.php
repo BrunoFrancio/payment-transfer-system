@@ -43,14 +43,9 @@ class TransferMoneyUseCase
         
         $payer = $this->ensurePayerIsCustomer($payerId);
 
-        $payeeCustomer = $this->customerRepository->find($payeeId);
-        $payeeRetailer = $payeeCustomer ? null : $this->retailerRepository->find($payeeId);
+        $payee = $this->findPayee($payeeId);
 
-        if (!$payeeCustomer && !$payeeRetailer) {
-            throw new PayeeNotFoundException($payeeId);
-        }
-
-        if ($payer->id === ($payeeCustomer->id ?? $payeeRetailer->id)) {
+        if ($payer->id === $payee['id']) {
             throw ValidationException::withMessages(['payee' => 'Payer e payee devem ser diferentes.']);
         }
 
@@ -59,14 +54,11 @@ class TransferMoneyUseCase
             throw new UnauthorizedTransferException();
         }
 
-        return DB::transaction(function () use ($payer, $payeeCustomer, $payeeRetailer, $amountCents, $payerId, $payeeId) {
+        return DB::transaction(function () use ($payer, $payee, $amountCents, $payerId, $payeeId) {
             // Lock já é aplicado dentro dos métodos findForPayerOrFail e findForPayeeOrFail
             $payerWallet = $this->walletRepository->findForPayerOrFail((string) $payer->id);
 
-            $payeeType = $payeeCustomer ? Customer::class : Retailer::class;
-            $payeeIdValue = $payeeCustomer->id ?? $payeeRetailer->id;
-
-            $payeeWallet = $this->walletRepository->findForPayeeOrFail((string) $payeeIdValue, $payeeType);
+            $payeeWallet = $this->walletRepository->findForPayeeOrFail($payee['id'], $payee['type']);
 
             if ($payerWallet->balance_cents < $amountCents) {
                 $this->loggingService->logInsufficientBalance(
@@ -98,6 +90,38 @@ class TransferMoneyUseCase
 
             return $tx;
         }, 3);
+    }
+
+    /**
+     * Encontra o payee (Customer ou Retailer) pelo ID.
+     * 
+     * @param string $payeeId UUID do payee
+     * @return array{entity: Customer|Retailer, type: class-string, id: string}
+     * @throws PayeeNotFoundException Se o payee não for encontrado
+     */
+    private function findPayee(string $payeeId): array
+    {
+        $payeeCustomer = $this->customerRepository->find($payeeId);
+        
+        if ($payeeCustomer) {
+            return [
+                'entity' => $payeeCustomer,
+                'type' => Customer::class,
+                'id' => (string) $payeeCustomer->id,
+            ];
+        }
+
+        $payeeRetailer = $this->retailerRepository->find($payeeId);
+        
+        if ($payeeRetailer) {
+            return [
+                'entity' => $payeeRetailer,
+                'type' => Retailer::class,
+                'id' => (string) $payeeRetailer->id,
+            ];
+        }
+
+        throw new PayeeNotFoundException($payeeId);
     }
 
     /**
