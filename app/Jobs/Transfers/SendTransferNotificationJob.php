@@ -44,18 +44,18 @@ class SendTransferNotificationJob implements ShouldQueue
             ]);
 
             if ($response->successful()) {
-                $this->transactionRepository->update($tx->id, ['notification_status' => 'sent']);
-                $this->loggingService->logNotificationSent($tx->id);
+                $this->transactionRepository->update((string) $tx->id, ['notification_status' => 'sent']);
+                $this->loggingService->logNotificationSent((string) $tx->id);
                 return;
             }
 
             $statusCode = $response->status();
-            $this->loggingService->logNotificationFailed($tx->id, $statusCode, $response->body());
-            throw new NotificationFailedException($tx->id, $statusCode, $response->body());
+            $this->loggingService->logNotificationFailed((string) $tx->id, $statusCode, $response->body());
+            throw new NotificationFailedException((string) $tx->id, $statusCode, $response->body());
         } catch (ConnectionException $e) {
             $this->loggingService->logExternalServiceTimeout('notification', $url);
-            $this->loggingService->logNotificationFailed($tx->id, 0, $e->getMessage());
-            throw new NotificationFailedException($tx->id, 0, 'Connection timeout: ' . $e->getMessage());
+            $this->loggingService->logNotificationFailed((string) $tx->id, 0, $e->getMessage());
+            throw new NotificationFailedException((string) $tx->id, 0, 'Connection timeout: ' . $e->getMessage());
         }
     }
 

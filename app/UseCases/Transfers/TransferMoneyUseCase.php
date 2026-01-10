@@ -50,7 +50,7 @@ class TransferMoneyUseCase
             throw new PayeeNotFoundException($payeeId);
         }
 
-        if ($payer->id === ($payeeCustomer?->id ?? $payeeRetailer->id)) {
+        if ($payer->id === ($payeeCustomer->id ?? $payeeRetailer->id)) {
             throw ValidationException::withMessages(['payee' => 'Payer e payee devem ser diferentes.']);
         }
 
@@ -61,12 +61,12 @@ class TransferMoneyUseCase
 
         return DB::transaction(function () use ($payer, $payeeCustomer, $payeeRetailer, $amountCents, $payerId, $payeeId) {
             // Lock já é aplicado dentro dos métodos findForPayerOrFail e findForPayeeOrFail
-            $payerWallet = $this->walletRepository->findForPayerOrFail($payer->id);
+            $payerWallet = $this->walletRepository->findForPayerOrFail((string) $payer->id);
 
             $payeeType = $payeeCustomer ? Customer::class : Retailer::class;
-            $payeeIdValue = $payeeCustomer?->id ?? $payeeRetailer->id;
+            $payeeIdValue = $payeeCustomer->id ?? $payeeRetailer->id;
 
-            $payeeWallet = $this->walletRepository->findForPayeeOrFail($payeeIdValue, $payeeType);
+            $payeeWallet = $this->walletRepository->findForPayeeOrFail((string) $payeeIdValue, $payeeType);
 
             if ($payerWallet->balance_cents < $amountCents) {
                 $this->loggingService->logInsufficientBalance(
@@ -92,9 +92,9 @@ class TransferMoneyUseCase
                 'notification_status' => 'pending',
             ]);
 
-            $this->loggingService->logTransactionCreated($tx->id, $amountCents, $payerId, $payeeId);
+            $this->loggingService->logTransactionCreated((string) $tx->id, $amountCents, $payerId, $payeeId);
 
-            SendTransferNotificationJob::dispatch($tx->id)->afterCommit();
+            SendTransferNotificationJob::dispatch((string) $tx->id)->afterCommit();
 
             return $tx;
         }, 3);

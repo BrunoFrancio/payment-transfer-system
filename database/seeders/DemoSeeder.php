@@ -57,9 +57,9 @@ class DemoSeeder extends Seeder
             ['balance_cents' => 0]
         );
 
-        $this->command?->info('--- Demo users seeded ---');
-        $this->command?->info("payer (customer) id: {$payer->id}");
-        $this->command?->info("payee (retailer) id: {$payeeRetailer->id}");
-        $this->command?->info("payee (customer) id: {$payeeCustomer->id}");
+        $this->command->info('--- Demo users seeded ---');
+        $this->command->info("payer (customer) id: {$payer->id}");
+        $this->command->info("payee (retailer) id: {$payeeRetailer->id}");
+        $this->command->info("payee (customer) id: {$payeeCustomer->id}");
     }
 }

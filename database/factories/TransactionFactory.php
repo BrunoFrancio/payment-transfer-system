@@ -17,17 +17,19 @@ class TransactionFactory extends Factory
         return [
             'payer_wallet_id' => function () {
                 $payer = Customer::factory()->create();
-                return Wallet::factory()
+                /** @var Wallet $wallet */
+                $wallet = Wallet::factory()
                     ->forWalletable($payer)
-                    ->create(['balance_cents' => 200_000])
-                    ->id;
+                    ->create(['balance_cents' => 200_000]);
+                return $wallet->id;
             },
             'payee_wallet_id' => function () {
                 $payee = Retailer::factory()->create();
-                return Wallet::factory()
+                /** @var Wallet $wallet */
+                $wallet = Wallet::factory()
                     ->forWalletable($payee)
-                    ->create(['balance_cents' => 0])
-                    ->id;
+                    ->create(['balance_cents' => 0]);
+                return $wallet->id;
             },
             'amount_cents' => $this->faker->numberBetween(1_00, 50_000),
             'status' => 'completed',

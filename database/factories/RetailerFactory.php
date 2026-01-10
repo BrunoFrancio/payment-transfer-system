@@ -24,7 +24,8 @@ class RetailerFactory extends Factory
 
     public function withWallet(int $balanceCents = 0): static
     {
-        return $this->afterCreating(function (Retailer $retailer) use ($balanceCents) {
+        return $this->afterCreating(function (\Illuminate\Database\Eloquent\Model $retailer) use ($balanceCents) {
+            /** @var Retailer $retailer */
             Wallet::factory()
                 ->forWalletable($retailer)
                 ->create(['balance_cents' => $balanceCents]);

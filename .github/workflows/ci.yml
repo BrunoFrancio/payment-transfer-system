@@ -94,3 +94,8 @@ MAIL_FROM_NAME=\"\${APP_NAME}\"" > .env
         run: php artisan pint --test
         env:
           APP_ENV: testing
+
+      - name: Run PHPStan (Static Analysis)
+        run: composer analyse
+        env:
+          APP_ENV: testing

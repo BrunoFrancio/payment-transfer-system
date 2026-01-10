@@ -30,7 +30,8 @@ class CustomerFactory extends Factory
 
     public function withWallet(int $balanceCents = 0): static
     {
-        return $this->afterCreating(function (Customer $customer) use ($balanceCents) {
+        return $this->afterCreating(function (\Illuminate\Database\Eloquent\Model $customer) use ($balanceCents) {
+            /** @var Customer $customer */
             Wallet::factory()
                 ->forWalletable($customer)
                 ->create(['balance_cents' => $balanceCents]);
