@@ -264,6 +264,61 @@ tests/
 4. **Cache/Queue**: Redis para filas e cache
 5. **Logs**: Todas as operações importantes são logadas via `LoggingService`
 
+## 📊 Logging Estruturado (JSON)
+
+O sistema suporta logging em formato JSON para melhor observabilidade em produção, mantendo logs legíveis em desenvolvimento.
+
+### Ativação
+
+O formato JSON é ativado automaticamente em **produção** (`APP_ENV=production`). Para ativar manualmente em qualquer ambiente, configure:
+
+```env
+# Opção 1: Usar LOG_FORMAT
+LOG_FORMAT=json
+
+# Opção 2: Usar LOG_JSON
+LOG_JSON=true
+```
+
+### Formato dos Logs
+
+**Desenvolvimento (formato legível):**
+
+```
+[2026-01-10 14:30:45] local.INFO: Transaction created {"transaction_id":"019ba5a7-328b-73c1-b9bf-9df64b45fa10","amount_cents":10050,"payer_id":"019ba5a7-326d-71c2-addf-81d11c11e996","payee_id":"019ba5a7-327a-72b0-a8af-8ce53a34ec09","type":"transaction.created"}
+```
+
+**Produção (formato JSON):**
+
+```json
+{
+    "message": "Transaction created",
+    "context": {
+        "transaction_id": "019ba5a7-328b-73c1-b9bf-9df64b45fa10",
+        "amount_cents": 10050,
+        "payer_id": "019ba5a7-326d-71c2-addf-81d11c11e996",
+        "payee_id": "019ba5a7-327a-72b0-a8af-8ce53a34ec09",
+        "type": "transaction.created"
+    },
+    "level": 200,
+    "level_name": "INFO",
+    "channel": "local",
+    "datetime": {
+        "date": "2026-01-10 14:30:45.123456",
+        "timezone_type": 3,
+        "timezone": "UTC"
+    },
+    "extra": {}
+}
+```
+
+### Benefícios do JSON
+
+-   **Parsing automático**: Ferramentas como ELK, CloudWatch, Datadog podem processar automaticamente
+-   **Estrutura consistente**: Facilita queries e filtros em sistemas de log aggregation
+-   **Contexto preservado**: Todos os metadados são mantidos de forma estruturada
+-   **Compatibilidade**: Funciona com ferramentas modernas de observabilidade
+
 ## 🐛 Troubleshooting
 
 ### Queue não processa jobs
