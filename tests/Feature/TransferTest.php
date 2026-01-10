@@ -4,9 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Customer;
 use App\Models\Retailer;
-use App\Models\Transaction;
-use App\Models\Wallet;
-use App\Services\AuthorizationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -16,15 +13,29 @@ class TransferTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    /**
+     * Configura fake para autorização bem-sucedida
+     */
+    protected function fakeAuthorizationSuccess(): void
     {
-        parent::setUp();
-        
-        // Mock padrão do serviço de autorização para retornar sucesso
-        // Pode ser sobrescrito em testes individuais
         Http::fake([
-            'https://util.devi.tools/*' => Http::response([
+            'https://util.devi.tools/api/v2/authorize' => Http::response([
                 'data' => ['authorization' => true]
+            ], 200),
+            'https://util.devi.tools/api/v1/notify' => Http::response([
+                'message' => 'Success'
+            ], 200),
+        ]);
+    }
+
+    /**
+     * Configura fake para falha de autorização
+     */
+    protected function fakeAuthorizationFailure(): void
+    {
+        Http::fake([
+            'https://util.devi.tools/api/v2/authorize' => Http::response([
+                'data' => ['authorization' => false]
             ], 200),
         ]);
     }
@@ -32,6 +43,7 @@ class TransferTest extends TestCase
     public function test_can_transfer_money_from_customer_to_customer(): void
     {
         Queue::fake();
+        $this->fakeAuthorizationSuccess();
 
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
@@ -75,6 +87,7 @@ class TransferTest extends TestCase
     public function test_can_transfer_money_from_customer_to_retailer(): void
     {
         Queue::fake();
+        $this->fakeAuthorizationSuccess();
 
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Retailer::factory()->withWallet(0)->create();
@@ -101,6 +114,8 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_when_insufficient_balance(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $payer = Customer::factory()->withWallet(10_000)->create(); // R$ 100,00
         $payee = Customer::factory()->withWallet(0)->create();
 
@@ -119,13 +134,14 @@ class TransferTest extends TestCase
                 'message'
             ]);
 
-        // Verificar que os saldos não mudaram
         $payer->wallet->refresh();
         $this->assertEquals(10_000, $payer->wallet->balance_cents);
     }
 
     public function test_cannot_transfer_when_retailer_is_payer(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $retailer = Retailer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
@@ -144,12 +160,7 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_when_authorization_fails(): void
     {
-        // Sobrescrever o fake padrão para este teste específico
-        Http::fake([
-            'https://util.devi.tools/api/v2/authorize' => Http::response([
-                'data' => ['authorization' => false]
-            ], 200),
-        ]);
+        $this->fakeAuthorizationFailure();
 
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
@@ -175,6 +186,8 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_when_payer_and_payee_are_same(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $payer = Customer::factory()->withWallet(100_000)->create();
 
         $response = $this->postJson('/transfer', [
@@ -189,6 +202,8 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_with_invalid_value(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
@@ -204,6 +219,8 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_with_negative_value(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
@@ -247,6 +264,8 @@ class TransferTest extends TestCase
 
     public function test_cannot_transfer_when_payee_not_found(): void
     {
+        $this->fakeAuthorizationSuccess();
+        
         $payer = Customer::factory()->withWallet(100_000)->create();
         $nonExistentPayeeId = '00000000-0000-0000-0000-000000000000';
 
@@ -268,12 +287,7 @@ class TransferTest extends TestCase
 
     public function test_transfer_is_atomic_when_authorization_fails(): void
     {
-        // Sobrescrever o fake padrão para este teste específico
-        Http::fake([
-            'https://util.devi.tools/api/v2/authorize' => Http::response([
-                'data' => ['authorization' => false]
-            ], 200),
-        ]);
+        $this->fakeAuthorizationFailure();
 
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
@@ -308,6 +322,7 @@ class TransferTest extends TestCase
     public function test_transfer_handles_decimal_values_correctly(): void
     {
         Queue::fake();
+        $this->fakeAuthorizationSuccess();
 
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
@@ -327,7 +342,7 @@ class TransferTest extends TestCase
         $payee2 = Customer::factory()->withWallet(0)->create();
 
         $response2 = $this->postJson('/transfer', [
-            'value' => '50.25', // String com ponto
+            'value' => '50.25',
             'payer' => $payer2->id,
             'payee' => $payee2->id,
         ]);
