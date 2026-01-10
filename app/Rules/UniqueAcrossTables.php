@@ -3,7 +3,6 @@
 namespace App\Rules;
 
 use Illuminate\Contracts\Validation\Rule;
-use Illuminate\Validation\Rule as ValidationRule;
 
 class UniqueAcrossTables implements Rule
 {
