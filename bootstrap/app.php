@@ -56,45 +56,21 @@ return Application::configure(basePath: dirname(__DIR__))
             ],
         ];
 
-        $exceptions->render(function (InsufficientBalanceException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
-            if (!$request->expectsJson()) {
-                return null;
-            }
-            $config = $exceptionMap[InsufficientBalanceException::class];
-            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
-        });
+        $createHandler = function (string $exceptionClass, array $config) use ($buildJsonResponse) {
+            return function (\Throwable $e, Request $request) use ($exceptionClass, $config, $buildJsonResponse) {
+                if (!is_a($e, $exceptionClass)) {
+                    return null;
+                }
+                if (!$request->expectsJson()) {
+                    return null;
+                }
+                return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
+            };
+        };
 
-        $exceptions->render(function (UnauthorizedTransferException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
-            if (!$request->expectsJson()) {
-                return null;
-            }
-            $config = $exceptionMap[UnauthorizedTransferException::class];
-            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
-        });
-
-        $exceptions->render(function (RetailerCannotSendException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
-            if (!$request->expectsJson()) {
-                return null;
-            }
-            $config = $exceptionMap[RetailerCannotSendException::class];
-            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
-        });
-
-        $exceptions->render(function (PayeeNotFoundException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
-            if (!$request->expectsJson()) {
-                return null;
-            }
-            $config = $exceptionMap[PayeeNotFoundException::class];
-            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
-        });
-
-        $exceptions->render(function (NotificationFailedException $e, Request $request) use ($exceptionMap, $buildJsonResponse) {
-            if (!$request->expectsJson()) {
-                return null;
-            }
-            $config = $exceptionMap[NotificationFailedException::class];
-            return $buildJsonResponse($config['error'], $e->getMessage(), $config['status']);
-        });
+        foreach ($exceptionMap as $exceptionClass => $config) {
+            $exceptions->render($createHandler($exceptionClass, $config));
+        }
 
         $exceptions->render(function (ValidationException $e, Request $request) use ($buildJsonResponse) {
             if (!$request->expectsJson()) {
