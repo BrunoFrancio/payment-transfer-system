@@ -8,7 +8,7 @@ Route::get('/', function () {
 });
 
 Route::middleware('throttle:10,1')->group(function () {
-    Route::post('/transfers', StoreTransferAction::class);
+    Route::post('/transfer', StoreTransferAction::class);
 });
 
 
