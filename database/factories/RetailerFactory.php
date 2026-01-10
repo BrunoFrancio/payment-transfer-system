@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Models\Retailer;
 use App\Models\Wallet;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Hash;
 
 class RetailerFactory extends Factory
 {
@@ -17,6 +18,7 @@ class RetailerFactory extends Factory
             'document_type' => 'cnpj',
             'document_number' => $this->faker->unique()->numerify('##############'), // 14
             'email' => $this->faker->unique()->companyEmail(),
+            'password' => Hash::make('password'),
         ];
     }
 

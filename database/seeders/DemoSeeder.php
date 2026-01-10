@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Retailer;
 use App\Models\Wallet;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DemoSeeder extends Seeder
 {
@@ -17,6 +18,7 @@ class DemoSeeder extends Seeder
                 'name' => 'Payer Demo',
                 'document_type' => 'cpf',
                 'document_number' => '11111111111',
+                'password' => Hash::make('password'),
             ]
         );
 
@@ -26,6 +28,7 @@ class DemoSeeder extends Seeder
                 'name' => 'Retailer Demo',
                 'document_type' => 'cnpj',
                 'document_number' => '22222222222222',
+                'password' => Hash::make('password'),
             ]
         );
 
@@ -35,6 +38,7 @@ class DemoSeeder extends Seeder
                 'name' => 'Payee Customer Demo',
                 'document_type' => 'cpf',
                 'document_number' => '33333333333',
+                'password' => Hash::make('password'),
             ]
         );
 

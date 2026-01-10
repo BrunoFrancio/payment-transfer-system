@@ -14,8 +14,20 @@ class Customer extends Model
         'name',
         'document_type',
         'document_number',
-        'email'
+        'email',
+        'password'
     ];
+
+    protected $hidden = [
+        'password',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+        ];
+    }
 
     public function wallet()
     {
