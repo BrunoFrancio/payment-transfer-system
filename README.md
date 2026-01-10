@@ -87,7 +87,7 @@ make clean         # Remove containers, volumes e imagens
 
 ## 📡 Endpoint Principal
 
-### POST `/api/transfer`
+### POST `/transfer`
 
 Realiza uma transferência de dinheiro entre usuários.
 
@@ -96,7 +96,7 @@ Realiza uma transferência de dinheiro entre usuários.
 #### Request
 
 ```bash
-curl -X POST http://localhost:8000/api/transfer \
+curl -X POST http://localhost:8000/transfer \
   -H "Content-Type: application/json" \
   -d '{
     "value": 100.50,

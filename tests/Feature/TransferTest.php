@@ -36,7 +36,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 50.00,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -79,7 +79,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Retailer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 75.50,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -104,7 +104,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(10_000)->create(); // R$ 100,00
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 150.00,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -129,7 +129,7 @@ class TransferTest extends TestCase
         $retailer = Retailer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 50.00,
             'payer' => $retailer->id,
             'payee' => $payee->id,
@@ -154,7 +154,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 50.00,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -177,7 +177,7 @@ class TransferTest extends TestCase
     {
         $payer = Customer::factory()->withWallet(100_000)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 50.00,
             'payer' => $payer->id,
             'payee' => $payer->id,
@@ -192,7 +192,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => '0',
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -207,7 +207,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => '-10.00',
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -221,7 +221,7 @@ class TransferTest extends TestCase
     {
         $payee = Customer::factory()->withWallet(0)->create();
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => '50.00',
             'payer' => 'invalid-uuid',
             'payee' => $payee->id,
@@ -236,7 +236,7 @@ class TransferTest extends TestCase
         $payee = Customer::factory()->withWallet(0)->create();
         $nonExistentPayerId = '00000000-0000-0000-0000-000000000000';
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => '50.00',
             'payer' => $nonExistentPayerId,
             'payee' => $payee->id,
@@ -250,7 +250,7 @@ class TransferTest extends TestCase
         $payer = Customer::factory()->withWallet(100_000)->create();
         $nonExistentPayeeId = '00000000-0000-0000-0000-000000000000';
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => '50.00',
             'payer' => $payer->id,
             'payee' => $nonExistentPayeeId,
@@ -281,7 +281,7 @@ class TransferTest extends TestCase
         $initialPayerBalance = $payer->wallet->balance_cents;
         $initialPayeeBalance = $payee->wallet->balance_cents;
 
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 50.00,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -313,7 +313,7 @@ class TransferTest extends TestCase
         $payee = Customer::factory()->withWallet(0)->create();
 
         // Testar com ponto (formato internacional) - valor numérico
-        $response = $this->postJson('/api/transfer', [
+        $response = $this->postJson('/transfer', [
             'value' => 99.99,
             'payer' => $payer->id,
             'payee' => $payee->id,
@@ -326,7 +326,7 @@ class TransferTest extends TestCase
         $payer2 = Customer::factory()->withWallet(100_000)->create();
         $payee2 = Customer::factory()->withWallet(0)->create();
 
-        $response2 = $this->postJson('/api/transfer', [
+        $response2 = $this->postJson('/transfer', [
             'value' => '50.25', // String com ponto
             'payer' => $payer2->id,
             'payee' => $payee2->id,

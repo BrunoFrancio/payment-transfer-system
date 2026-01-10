@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
+        apiPrefix: '',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Tratamento de exceptions customizadas para API
         $exceptions->render(function (InsufficientBalanceException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Saldo insuficiente',
                     'message' => $e->getMessage(),
@@ -33,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (UnauthorizedTransferException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Transferência não autorizada',
                     'message' => $e->getMessage(),
@@ -42,7 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (RetailerCannotSendException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Lojista não pode enviar dinheiro',
                     'message' => $e->getMessage(),
@@ -51,7 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (PayeeNotFoundException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Recebedor não encontrado',
                     'message' => $e->getMessage(),
@@ -60,7 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (NotificationFailedException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Falha na notificação',
                     'message' => $e->getMessage(),
@@ -70,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Tratamento de ValidationException para retornar formato consistente
         $exceptions->render(function (ValidationException $e, Request $request) {
-            if ($request->is('api/*')) {
+            if ($request->expectsJson() || $request->is('transfer')) {
                 return response()->json([
                     'error' => 'Erro de validação',
                     'message' => 'Os dados fornecidos são inválidos.',
