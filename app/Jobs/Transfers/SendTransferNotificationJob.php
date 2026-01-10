@@ -19,6 +19,7 @@ class SendTransferNotificationJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public array $backoff = [10, 30, 60, 120, 300];
 
     public function __construct(
@@ -33,6 +34,7 @@ class SendTransferNotificationJob implements ShouldQueue
     public function handle(): void
     {
         $tx = $this->transactionRepository->findOrFail($this->transactionId);
+        $transactionId = (string) $tx->id;
 
         $url = 'https://util.devi.tools/api/v1/notify';
 
@@ -44,18 +46,19 @@ class SendTransferNotificationJob implements ShouldQueue
             ]);
 
             if ($response->successful()) {
-                $this->transactionRepository->update((string) $tx->id, ['notification_status' => 'sent']);
-                $this->loggingService->logNotificationSent((string) $tx->id);
+                $this->transactionRepository->update($transactionId, ['notification_status' => 'sent']);
+                $this->loggingService->logNotificationSent($transactionId);
+
                 return;
             }
 
             $statusCode = $response->status();
-            $this->loggingService->logNotificationFailed((string) $tx->id, $statusCode, $response->body());
-            throw new NotificationFailedException((string) $tx->id, $statusCode, $response->body());
+            $this->loggingService->logNotificationFailed($transactionId, $statusCode, $response->body());
+            throw new NotificationFailedException($transactionId, $statusCode, $response->body());
         } catch (ConnectionException $e) {
             $this->loggingService->logExternalServiceTimeout('notification', $url);
-            $this->loggingService->logNotificationFailed((string) $tx->id, 0, $e->getMessage());
-            throw new NotificationFailedException((string) $tx->id, 0, 'Connection timeout: ' . $e->getMessage());
+            $this->loggingService->logNotificationFailed($transactionId, 0, $e->getMessage());
+            throw new NotificationFailedException($transactionId, 0, 'Connection timeout: '.$e->getMessage());
         }
     }
 

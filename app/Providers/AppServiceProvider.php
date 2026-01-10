@@ -19,10 +19,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(CustomerRepositoryInterface::class, CustomerRepository::class);
-        $this->app->bind(RetailerRepositoryInterface::class, RetailerRepository::class);
-        $this->app->bind(WalletRepositoryInterface::class, WalletRepository::class);
-        $this->app->bind(TransactionRepositoryInterface::class, TransactionRepository::class);
+        $bindings = [
+            CustomerRepositoryInterface::class => CustomerRepository::class,
+            RetailerRepositoryInterface::class => RetailerRepository::class,
+            WalletRepositoryInterface::class => WalletRepository::class,
+            TransactionRepositoryInterface::class => TransactionRepository::class,
+        ];
+
+        foreach ($bindings as $interface => $implementation) {
+            $this->app->bind($interface, $implementation);
+        }
     }
 
     /**
