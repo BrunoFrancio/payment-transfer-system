@@ -38,7 +38,6 @@ class SendTransferNotificationJob implements ShouldQueue
     {
         $tx = $this->transactionRepository->findOrFail($this->transactionId);
         $transactionId = (string) $tx->id;
-
         $url = 'https://util.devi.tools/api/v1/notify';
 
         try {
@@ -48,16 +47,14 @@ class SendTransferNotificationJob implements ShouldQueue
                 'amount_cents' => $tx->amount_cents,
             ]);
 
-            if ($response->successful()) {
-                $this->transactionRepository->update($transactionId, ['notification_status' => 'sent']);
-                $this->loggingService->logNotificationSent($transactionId);
-
-                return;
+            if (!$response->successful()) {
+                $statusCode = $response->status();
+                $this->loggingService->logNotificationFailed($transactionId, $statusCode, $response->body());
+                throw new NotificationFailedException($transactionId, $statusCode, $response->body());
             }
 
-            $statusCode = $response->status();
-            $this->loggingService->logNotificationFailed($transactionId, $statusCode, $response->body());
-            throw new NotificationFailedException($transactionId, $statusCode, $response->body());
+            $this->transactionRepository->update($transactionId, ['notification_status' => 'sent']);
+            $this->loggingService->logNotificationSent($transactionId);
         } catch (ConnectionException $e) {
             $this->loggingService->logExternalServiceTimeout('notification', $url);
             $this->loggingService->logNotificationFailed($transactionId, 0, $e->getMessage());
