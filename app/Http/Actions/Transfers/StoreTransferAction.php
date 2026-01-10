@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 
 class StoreTransferAction
 {
+    private const DECIMAL_PATTERN = '/^\d+(\.\d{1,2})?$/';
+
     public function __invoke(StoreTransferRequest $request, TransferMoneyUseCase $useCase): JsonResponse
     {
         $value = (string) $request->input('value');
@@ -32,7 +34,7 @@ class StoreTransferAction
     {
         $normalized = str_replace(',', '.', trim($value));
 
-        if (!preg_match('/^\d+(\.\d{1,2})?$/', $normalized)) {
+        if (!preg_match(self::DECIMAL_PATTERN, $normalized)) {
             throw ValidationException::withMessages(['value' => 'Formato inválido. Use até 2 casas decimais.']);
         }
 
